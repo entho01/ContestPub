@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, AlertCircle } from 'lucide-react';
+import AdminContent from './AdminContent';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://contestpub-backend.onrender.com';
+import { API_URL } from '../config';
 
 export default function AdminPanel({ token }) {
   const [activeTab, setActiveTab] = useState('comments');
@@ -86,7 +87,12 @@ export default function AdminPanel({ token }) {
         >
           Manage Community Chats
         </button>
+        {[['quizzes', 'Quizzes'], ['news', 'Tech News']].map(([id, label]) => (
+          <button key={id} className={`nav-btn ${activeTab === id ? 'active' : ''}`} onClick={() => setActiveTab(id)}>{label}</button>
+        ))}
       </div>
+
+      {(activeTab === 'quizzes' || activeTab === 'news') && <AdminContent key={activeTab} type={activeTab} token={token} />}
 
       {/* Community Comments Management */}
       {activeTab === 'comments' && (

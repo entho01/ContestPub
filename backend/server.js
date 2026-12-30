@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { getQuery, runQuery, allQuery } = require('./db-sqlite');
+const { getQuery, runQuery, allQuery } = require('./db-pg');
 
 const app = express();
 app.use(cors());
@@ -731,6 +731,8 @@ app.get('/api/connections/pending/requests', requireAuth, async (req, res) => {
       res.status(500).json({ error: 'Chat failed' });
     }
   });
+require('./content-routes')(app, requireAuth, requireAdmin);
+
 app.listen(PORT, () => {
   console.log(`ContestPub API server with SQLite running on port ${PORT}`);
 });

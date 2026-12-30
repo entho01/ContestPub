@@ -91,7 +91,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="John Doe"
                   required
-                  style={{ color: 'white', background: 'var(--bg-secondary)' }}
+                  style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
                 />
               </div>
               <div>
@@ -101,7 +101,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="john@example.com"
-                  style={{ color: 'white', background: 'var(--bg-secondary)' }}
+                  style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
                 />
               </div>
             </>
@@ -115,7 +115,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
               onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
               placeholder="e.g. 9876543210"
               required
-              style={{ color: 'white', background: 'var(--bg-secondary)' }}
+              style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
             />
           </div>
 
@@ -127,7 +127,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              style={{ color: 'white', background: 'var(--bg-secondary)' }}
+              style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
             />
           </div>
 

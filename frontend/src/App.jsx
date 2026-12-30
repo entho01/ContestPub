@@ -10,8 +10,10 @@ import AllUsers from './components/AllUsers';
 import ChatBot from './components/ChatBot';
 import DiscoverUsers from './components/DiscoverUsers';
 import ChatPage from './components/ChatPage';
+import ThemePicker from './components/ThemePicker';
+import { TechNews, Quizzes } from './components/LearnPages';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://contestpub-backend.onrender.com';
+import { API_URL } from './config';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('live');
@@ -145,7 +147,11 @@ export default function App() {
     setActiveTab('live');
   };
 
-  const isAdminUser = user && (user.isAdmin || user.is_admin || user.role === 'admin' || user.name?.toLowerCase().includes('admin'));
+  // Admin status comes from the signed token, not the display name
+  let isAdminUser = false;
+  try {
+    isAdminUser = !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).isAdmin;
+  } catch { /* logged out */ }
 
   // If chat is active, show ChatPage
   if (activeChatUser) {
@@ -171,15 +177,17 @@ export default function App() {
         borderBottom: '1px solid var(--card-border)',
         padding: '15px 30px',
         display: 'flex',
+        flexWrap: 'wrap',
+        gap: '12px',
         justifyContent: 'space-between',
         alignItems: 'center',
         position: 'sticky',
         top: 0,
         zIndex: 100
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '20px' }}>
           <h1 style={{ margin: 0, color: 'var(--accent-pink)', fontSize: '1.5rem', fontWeight: 800 }}>🏆 ContestPub</h1>
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <button className={`nav-btn ${activeTab === 'live' ? 'active' : ''}`} onClick={() => setActiveTab('live')}>
               <MessageSquare size={16} /> Live
             </button>
@@ -189,6 +197,15 @@ export default function App() {
             <button className={`nav-btn ${activeTab === 'community' ? 'active' : ''}`} onClick={() => setActiveTab('community')}>
               <MessageSquare size={16} /> Community
             </button>
+
+            <button className={`nav-btn ${activeTab === 'news' ? 'active' : ''}`} onClick={() => setActiveTab('news')}>
+              Tech News
+            </button>
+            {token && (
+              <button className={`nav-btn ${activeTab === 'quizzes' ? 'active' : ''}`} onClick={() => setActiveTab('quizzes')}>
+                Quizzes
+              </button>
+            )}
 
             {user && (
               <button className={`nav-btn ${activeTab === 'messages' ? 'active' : ''}`} onClick={() => setActiveTab('messages')}>
@@ -210,6 +227,7 @@ export default function App() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+          <ThemePicker />
           {user && (
             <>
               <span style={{ color: 'var(--text-secondary)' }}>💰 {user.balance ?? 0}</span>
@@ -262,6 +280,9 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {activeTab === 'news' && <TechNews />}
+        {activeTab === 'quizzes' && token && <Quizzes token={token} />}
 
         {activeTab === 'community' && (
           <PublicComments token={token} user={user} />

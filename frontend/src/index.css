@@ -1059,3 +1059,32 @@ body {
   border-color: transparent;
   box-shadow: var(--shadow-glow);
 }
+
+/* Themes ('neon' is the default in :root) */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-primary: #f5f6fa;
+  --bg-secondary: #ffffff;
+  --card-bg: rgba(255, 255, 255, 0.92);
+  --card-border: rgba(17, 24, 39, 0.14);
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --gradient-dark: linear-gradient(180deg, #ffffff 0%, #eef0f7 100%);
+}
+:root[data-theme='ocean'] {
+  --bg-primary: #04141f;
+  --bg-secondary: #07202f;
+  --card-bg: rgba(8, 40, 60, 0.6);
+  --accent-pink: #0891b2;
+  --accent-purple: #2563eb;
+  --gradient-dark: linear-gradient(180deg, #062638 0%, #04141f 100%);
+}
+:root[data-theme='forest'] {
+  --bg-primary: #07130c;
+  --bg-secondary: #0c1f14;
+  --card-bg: rgba(16, 40, 26, 0.6);
+  --accent-pink: #059669;
+  --accent-purple: #4d7c0f;
+  --gradient-dark: linear-gradient(180deg, #0d2417 0%, #07130c 100%);
+}
