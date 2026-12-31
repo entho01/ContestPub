@@ -378,7 +378,8 @@ app.get('/api/comments', async (req, res) => {
       JOIN users u ON c.userId = u.id 
       ORDER BY c.date DESC
     `);
-    res.json(comments);
+    // Phone numbers stay on the server
+    res.json(comments.map(({ phone, ...c }) => ({ ...c, isAdmin: phone === ADMIN_PHONE })));
   } catch (err) {
     res.status(500).json({ error: 'Database error' });
   }
@@ -424,7 +425,7 @@ app.delete('/api/comments/:id', requireAuth, async (req, res) => {
 // Get all users (for discovery/connect page)
 app.get('/api/users/discover', requireAuth, async (req, res) => {
   try {
-    const allUsers = await allQuery('SELECT id, name, phone, createdAt FROM users WHERE id != ?', [req.user.id]);
+    const allUsers = await allQuery('SELECT id, name, createdAt FROM users WHERE id != ?', [req.user.id]);
     
     const connections = await allQuery(`
       SELECT 
@@ -526,8 +527,7 @@ app.get('/api/connections', requireAuth, async (req, res) => {
           ELSE c.user_id_1 
         END as user_id,
         u.id,
-        u.name,
-        u.phone
+        u.name
       FROM connections c
       JOIN users u ON (
         CASE 
@@ -669,8 +669,7 @@ app.get('/api/connections/pending/requests', requireAuth, async (req, res) => {
       SELECT 
         c.id,
         c.user_id_1,
-        u.name,
-        u.phone
+        u.name
       FROM connections c
       JOIN users u ON c.user_id_1 = u.id
       WHERE c.user_id_2 = ? AND c.status = 'pending'
@@ -680,8 +679,7 @@ app.get('/api/connections/pending/requests', requireAuth, async (req, res) => {
     // Transform response to ensure correct property names
     const formatted = pendingRequests.map(req => ({
       id: req.id,
-      name: req.name,
-      phone: req.phone
+      name: req.name
     }));
     
     res.json(formatted);
@@ -692,45 +690,48 @@ app.get('/api/connections/pending/requests', requireAuth, async (req, res) => {
 });
 
 // Gemini Chatbot endpoint
-  app.post('/api/chat', cors(), async (req, res) => {
-    const { messages, contestContext } = req.body;
-    const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const chatHits = new Map(); // ip -> request times in the last minute
 
-    if (!GEMINI_API_KEY) return res.status(500).json({ error: 'Gemini API key not configured' });
+app.post('/api/chat', async (req, res) => {
+  const { messages, contestContext } = req.body;
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(500).json({ error: 'Gemini API key not configured' });
+  if (!Array.isArray(messages)) return res.status(400).json({ error: 'No messages' });
 
-    try {
-      const systemPrompt = `You are ContestBot, the official AI assistant for ContestPub — a live contest and ticketing platform. Help users with contests, tickets, wallet, registration, and general questions. Keep responses short and friendly. Use emojis occasionally. ${
-        contestContext ? '\n\n Current contests: \n ' + contestContext : ''
-      }`;
+  // Simple limit so one visitor cannot burn the whole quota
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+  const recent = (chatHits.get(ip) || []).filter(t => Date.now() - t < 60000);
+  if (recent.length >= 10) return res.status(429).json({ reply: 'Too many messages. Please wait a minute.' });
+  chatHits.set(ip, [...recent, Date.now()]);
 
-      // Format messages for Gemini API
-      const formattedContents = messages.map(m => ({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: m.content }]
-      }));
+  const contents = messages.slice(-10).map(m => ({
+    role: m.role === 'user' ? 'user' : 'model',
+    parts: [{ text: String(m.content || '').slice(0, 1000) }]
+  }));
+  // The conversation sent to Gemini has to start with the user
+  while (contents.length && contents[0].role !== 'user') contents.shift();
+  if (!contents.length) return res.status(400).json({ error: 'No messages' });
 
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }]
-          },
-          contents: formattedContents
-        })
-      });
+  const systemPrompt = 'You are ContestBot, the assistant for ContestPub, a contest and ticketing platform. Help with contests, tickets, wallet and registration. Keep answers short and friendly.'
+    + (contestContext ? `\n\nCurrent contests:\n${String(contestContext).slice(0, 4000)}` : '');
 
-      const data = await response.json();
-      const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't get a response. Try again!";
-      res.json({ reply });
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents })
+    });
+    const data = await response.json();
+    if (!response.ok) console.error('Gemini error:', response.status, data.error?.message);
+    const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
+    res.json({ reply: reply || "Sorry, I couldn't get a response. Try again!" });
+  } catch (err) {
+    console.error('Chat error:', err.message);
+    res.status(500).json({ error: 'Chat failed' });
+  }
+});
 
-    } catch (err) {
-      console.error('Chat error:', err);
-      res.status(500).json({ error: 'Chat failed' });
-    }
-  });
 require('./content-routes')(app, requireAuth, requireAdmin);
 
 app.listen(PORT, () => {

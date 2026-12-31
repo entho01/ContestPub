@@ -100,7 +100,7 @@ export default function PublicComments({ token, user }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '5px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-pink)' }}>{c.userName}</span>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formatDate(c.date)}</span>
-                  {c.phone === '8468056356' && (
+                  {c.isAdmin && (
                     <span style={{ fontSize: '0.65rem', background: 'var(--accent-purple)', padding: '2px 6px', borderRadius: '4px', color: 'white', fontWeight: 'bold' }}>ADMIN</span>
                   )}
                 </div>
