@@ -70,6 +70,14 @@ module.exports = (app, requireAuth, requireAdmin) => {
   app.post('/api/news', admin, saveNews);
   app.put('/api/news/:id', admin, saveNews);
 
+  app.get('/api/admin/community-comments', admin, safe(async (req, res) => {
+    res.json(await allQuery('SELECT c.id, c.message, c.date AS createdAt, u.name AS userName FROM comments c JOIN users u ON c.userId = u.id ORDER BY c.date DESC'));
+  }));
+  app.delete('/api/admin/comments/:id', admin, safe(async (req, res) => {
+    await runQuery('DELETE FROM comments WHERE id = ?', [req.params.id]);
+    res.json({ success: true });
+  }));
+
   for (const table of ['quizzes', 'news'])
     app.delete(`/api/${table}/:id`, admin, safe(async (req, res) => {
       await runQuery(`DELETE FROM ${table} WHERE id = ?`, [req.params.id]);

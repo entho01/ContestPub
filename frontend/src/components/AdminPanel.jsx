@@ -165,9 +165,6 @@ export default function AdminPanel({ token, onContestsChange }) {
                       <p style={{ margin: '0 0 8px 0', color: 'var(--text-primary)', wordBreak: 'break-word' }}>
                         {comment.message || comment.text || comment.content}
                       </p>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        Contest: {comment.contestName || 'Unknown'}
-                      </span>
                     </div>
 
                     <button
