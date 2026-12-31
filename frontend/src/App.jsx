@@ -306,7 +306,7 @@ export default function App() {
         )}
 
         {activeTab === 'admin' && isAdminUser && (
-          <AdminPanel token={token} />
+          <AdminPanel onContestsChange={fetchContests} token={token} />
         )}
       </main>
 

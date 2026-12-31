@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, AlertCircle } from 'lucide-react';
 import AdminContent from './AdminContent';
+import AdminContests from './AdminContests';
 
 import { API_URL } from '../config';
 
-export default function AdminPanel({ token }) {
+export default function AdminPanel({ token, onContestsChange }) {
   const [activeTab, setActiveTab] = useState('comments');
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -87,11 +88,12 @@ export default function AdminPanel({ token }) {
         >
           Manage Community Chats
         </button>
-        {[['quizzes', 'Quizzes'], ['news', 'Tech News']].map(([id, label]) => (
+        {[['contests', 'Contests'], ['quizzes', 'Quizzes'], ['news', 'Tech News']].map(([id, label]) => (
           <button key={id} className={`nav-btn ${activeTab === id ? 'active' : ''}`} onClick={() => setActiveTab(id)}>{label}</button>
         ))}
       </div>
 
+      {activeTab === 'contests' && <AdminContests token={token} onChange={onContestsChange} />}
       {(activeTab === 'quizzes' || activeTab === 'news') && <AdminContent key={activeTab} type={activeTab} token={token} />}
 
       {/* Community Comments Management */}
