@@ -693,8 +693,47 @@ app.get('/api/connections/pending/requests', requireAuth, async (req, res) => {
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const chatHits = new Map(); // ip -> request times in the last minute
 
+const APP_GUIDE = `You are ContestBot, the assistant for ContestPub. Keep answers short and friendly.
+Answer only from the facts below. If something is not listed, say you don't know.
+
+Features (names match the top bar):
+- Live and Upcoming: contests to view. Buying tickets needs login and costs wallet credits.
+- Signup gives 1000 free credits. The wallet balance is shown in the top bar.
+- A winner is drawn by the admin and receives 5000 credits.
+- Community: public comments; users can delete their own.
+- Tech News: headlines posted by the admin; click a headline to read it.
+- Quizzes (login needed): attempt a quiz and see your score.
+- Users: see other members and send connection requests.
+- Messages: private chat with accepted connections.
+- Profile: view and update account details.
+- Theme dropdown: Neon Dark, Light, Ocean, Forest.
+- Only the admin can create contests, quizzes and news, or moderate comments.`;
+
+// Public data only: no user details and no quiz answers
+async function buildBotPrompt() {
+  try {
+    const contests = await allQuery('SELECT title, status, entryFee, totalTickets, ticketsSold FROM contests');
+    const news = await allQuery('SELECT title, body FROM news ORDER BY id DESC LIMIT 5');
+    const quizzes = await allQuery('SELECT title, subject FROM quizzes ORDER BY id DESC LIMIT 20');
+    const list = (rows, line) => rows.map(line).join('\n') || 'None right now';
+    return `${APP_GUIDE}
+
+Contests:
+${list(contests, c => `- ${c.title} (${c.status}), fee ${c.entryFee}, ${c.totalTickets - c.ticketsSold} tickets left`)}
+
+Latest tech news:
+${list(news, n => `- ${n.title}: ${n.body.slice(0, 300)}`)}
+
+Quizzes:
+${list(quizzes, q => `- ${q.title} (${q.subject})`)}`;
+  } catch (err) {
+    console.error('Chat context error:', err.message);
+    return APP_GUIDE;
+  }
+}
+
 app.post('/api/chat', async (req, res) => {
-  const { messages, contestContext } = req.body;
+  const { messages } = req.body;
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'Gemini API key not configured' });
   if (!Array.isArray(messages)) return res.status(400).json({ error: 'No messages' });
@@ -713,8 +752,7 @@ app.post('/api/chat', async (req, res) => {
   while (contents.length && contents[0].role !== 'user') contents.shift();
   if (!contents.length) return res.status(400).json({ error: 'No messages' });
 
-  const systemPrompt = 'You are ContestBot, the assistant for ContestPub, a contest and ticketing platform. Help with contests, tickets, wallet and registration. Keep answers short and friendly.'
-    + (contestContext ? `\n\nCurrent contests:\n${String(contestContext).slice(0, 4000)}` : '');
+  const systemPrompt = await buildBotPrompt();
 
   try {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
