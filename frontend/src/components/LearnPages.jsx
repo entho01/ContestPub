@@ -9,12 +9,12 @@ export function TechNews() {
       <h2>Daily Tech News</h2>
       {!news.length && <p>No news yet.</p>}
       {news.map(n => (
-        <article key={n.id} style={box}>
-          <h3>{n.title}</h3>
-          <small style={{ color: 'var(--text-muted)' }}>{new Date(n.created_at).toLocaleDateString()}</small>
+        <details key={n.id} style={box}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{n.title}</summary>
           <p style={{ whiteSpace: 'pre-wrap' }}>{n.body}</p>
-          {n.link && <a href={n.link} target="_blank" rel="noreferrer">Read source</a>}
-        </article>
+          {n.link && <p><a href={n.link} target="_blank" rel="noreferrer">Read source</a></p>}
+          <small style={{ color: 'var(--text-muted)' }}>{new Date(n.created_at).toLocaleDateString()}</small>
+        </details>
       ))}
     </div>
   );
