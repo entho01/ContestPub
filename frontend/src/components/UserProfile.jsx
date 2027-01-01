@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Edit2, Save, X } from 'lucide-react';
 import { API_URL } from '../config';
 
@@ -11,6 +11,11 @@ export default function UserProfile({ user, onUpdate, token }) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Refill the form when the account details arrive
+  useEffect(() => {
+    setFormData({ name: user?.name || '', phone: user?.phone || '', email: user?.email || '' });
+  }, [user?.name, user?.phone, user?.email]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

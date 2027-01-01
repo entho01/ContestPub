@@ -54,7 +54,8 @@ export default function App() {
       });
       if (response.ok) {
         const data = await response.json();
-        setUser(data);
+        // The API returns { user, tickets, transactions }; the screens expect one flat object
+        setUser({ ...data.user, balance: data.user.walletBalance, tickets: data.tickets, transactions: data.transactions });
       }
     } catch (err) {
       console.error('Error fetching user:', err);

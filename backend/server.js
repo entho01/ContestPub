@@ -179,7 +179,7 @@ app.post('/api/auth/change-password', requireAuth, async (req, res) => {
 // ---------------------------------------------------------
 app.get('/api/user', requireAuth, async (req, res) => {
   try {
-    const user = await getQuery('SELECT id, phone, name, email, walletBalance FROM users WHERE id = ?', [req.user.id]);
+    const user = await getQuery('SELECT id, phone, name, email, walletBalance, createdAt FROM users WHERE id = ?', [req.user.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
     
     const rawTickets = await allQuery('SELECT * FROM tickets WHERE userId = ?', [req.user.id]);
