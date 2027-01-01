@@ -8,8 +8,28 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const sendCode = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_URL}/api/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, email })
+      });
+      const data = await res.json();
+      if (res.ok) setCodeSent(true);
+      else setError(data.error || 'Could not send the code');
+    } catch {
+      setError('Connection error. Is the server running?');
+    }
+    setLoading(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,6 +39,15 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
     }
     if (mode === 'register' && !name) {
       setError('Name is required for registration');
+      return;
+    }
+
+    if (mode === 'register' && !email) {
+      setError('Email is required for registration');
+      return;
+    }
+    if (mode === 'register' && !codeSent) {
+      sendCode();
       return;
     }
 
@@ -33,7 +62,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const body = mode === 'login'
         ? { phone, password }
-        : { phone, password, name, email };
+        : { phone, password, name, email, otp };
 
       response = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
@@ -95,11 +124,12 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
                 />
               </div>
               <div>
-                <label>Email (Optional)</label>
+                <label>Email</label>
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setCodeSent(false); }}
+                  required
                   placeholder="john@example.com"
                   style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
                 />
@@ -112,7 +142,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
             <input
               type="text"
               value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => { setPhone(e.target.value.replace(/\D/g, '')); setCodeSent(false); }}
               placeholder="e.g. 9876543210"
               required
               style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
@@ -131,13 +161,30 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
             />
           </div>
 
+          {mode === 'register' && codeSent && (
+            <div>
+              <label>Code sent to your email (check spam too)</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                placeholder="6-digit code"
+                required
+                style={{ color: 'var(--text-primary)', background: 'var(--bg-secondary)' }}
+              />
+              <button type="button" className="nav-btn" onClick={sendCode} disabled={loading}>Resend code</button>
+            </div>
+          )}
+
           <button 
             type="submit" 
             className="btn-primary" 
             style={{ width: '100%', marginTop: '10px', padding: '12px' }} 
             disabled={loading}
           >
-            {loading ? 'Processing...' : (mode === 'login' ? 'Login' : 'Register')}
+            {loading ? 'Processing...' : mode === 'login' ? 'Login' : codeSent ? 'Verify and register' : 'Send code'}
           </button>
         </form>
 

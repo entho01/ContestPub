@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
@@ -44,19 +45,79 @@ function requireAdmin(req, res, next) {
 // AUTHENTICATION ROUTES
 // ---------------------------------------------------------
 
+// Email codes for signup, kept in memory (a restart only means asking for a new code)
+const otps = new Map(); // email -> { code, phone, expires, sentAt, tries }
+let sentDay = '', sentToday = 0;
+const cleanEmail = v => String(v || '').trim().toLowerCase();
+
+app.post('/api/auth/send-otp', async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  const phone = String(req.body.phone || '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone) return res.status(400).json({ error: 'Enter your phone number and a valid email' });
+  const { BREVO_API_KEY, SENDER_EMAIL } = process.env;
+  if (!BREVO_API_KEY || !SENDER_EMAIL) return res.status(500).json({ error: 'Email is not set up yet' });
+
+  const last = otps.get(email);
+  if (last && Date.now() - last.sentAt < 60000) return res.status(429).json({ error: 'Please wait a minute before asking for another code' });
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== sentDay) { sentDay = today; sentToday = 0; }
+  if (sentToday >= 250) return res.status(429).json({ error: 'Signup emails are used up for today. Try tomorrow.' });
+
+  try {
+    if (await getQuery('SELECT id FROM users WHERE phone = ? OR LOWER(email) = ?', [phone, email])) {
+      return res.status(400).json({ error: 'That phone number or email is already registered' });
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    otps.set(email, { code, phone, expires: Date.now() + 10 * 60000, sentAt: Date.now(), tries: 0 });
+    sentToday++;
+    const mail = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'api-key': BREVO_API_KEY },
+      body: JSON.stringify({
+        sender: { name: 'ContestPub', email: SENDER_EMAIL },
+        to: [{ email }],
+        subject: 'Your ContestPub verification code',
+        textContent: `Your ContestPub code is ${code}. It is valid for 10 minutes.`
+      })
+    });
+    if (!mail.ok) {
+      console.error('Brevo error:', mail.status, await mail.text());
+      otps.delete(email);
+      return res.status(502).json({ error: 'Could not send the email. Try again later.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('OTP error:', err.message);
+    otps.delete(email);
+    res.status(500).json({ error: 'Could not send the code' });
+  }
+});
+
 app.post('/api/auth/register', async (req, res) => {
-  const { phone, password, name, email } = req.body;
-  if (!phone || !password || !name) return res.status(400).json({ error: 'Phone, password, and name are required' });
+  const { phone, password, name, otp } = req.body;
+  const email = cleanEmail(req.body.email);
+  if (!phone || !password || !name || !email) return res.status(400).json({ error: 'Phone, password, name, and email are required' });
+
+  const entry = otps.get(email);
+  if (!entry || entry.expires < Date.now() || entry.phone !== String(phone) || entry.tries >= 5) {
+    return res.status(400).json({ error: 'Code expired. Ask for a new one.' });
+  }
+  if (String(otp || '').trim() !== entry.code) {
+    entry.tries++;
+    return res.status(400).json({ error: 'Wrong code' });
+  }
+  otps.delete(email); // each code works once
 
   try {
     const existing = await getQuery('SELECT * FROM users WHERE phone = ?', [phone]);
     if (existing) return res.status(400).json({ error: 'Phone number already registered' });
+    if (await getQuery('SELECT id FROM users WHERE LOWER(email) = ?', [email])) return res.status(400).json({ error: 'Email already registered' });
 
     const hash = await bcrypt.hash(password, 10);
     // Give 1000 free credits on signup
     const result = await runQuery(
       `INSERT INTO users (phone, password, name, email, walletBalance, createdAt) VALUES (?, ?, ?, ?, ?, ?)`,
-      [phone, hash, name, email || '', 1000, new Date().toISOString()]
+      [phone, hash, name, email, 1000, new Date().toISOString()]
     );
     
     // Add transaction record for free credits
@@ -712,7 +773,7 @@ Answer only from the facts below. If something is not listed, say you don't know
 
 Features (names match the top bar):
 - Live and Upcoming: contests to view. Buying tickets needs login and costs wallet credits.
-- Signup gives 1000 free credits. The wallet balance is shown in the top bar.
+- Signup needs a code sent to your email (check spam), and gives 1000 free credits. The wallet balance is shown in the top bar.
 - A winner is drawn by the admin and receives 5000 credits.
 - Community: public comments; users can delete their own.
 - Tech News: headlines posted by the admin; click a headline to read it.
