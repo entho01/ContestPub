@@ -62,7 +62,7 @@ app.post('/api/auth/register', async (req, res) => {
     // Add transaction record for free credits
     await runQuery(
       `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}`, result.id, 1000, 'credit', 'Signup Bonus', new Date().toISOString()]
+      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, result.id, 1000, 'credit', 'Signup Bonus', new Date().toISOString()]
     );
 
     const token = jwt.sign({ id: result.id, phone, isAdmin: phone === ADMIN_PHONE }, JWT_SECRET, { expiresIn: '7d' });
@@ -73,14 +73,22 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
+const loginFails = new Map(); // phone -> times of wrong passwords
+
 app.post('/api/auth/login', async (req, res) => {
   const { phone, password } = req.body;
+  const fails = (loginFails.get(String(phone)) || []).filter(t => Date.now() - t < 15 * 60000);
+  if (fails.length >= 10) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
   try {
     const user = await getQuery('SELECT * FROM users WHERE phone = ?', [phone]);
     if (!user) return res.status(400).json({ error: 'User not found' });
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ error: 'Invalid password' });
+    if (!isMatch) {
+      loginFails.set(String(phone), [...fails, Date.now()]);
+      return res.status(400).json({ error: 'Invalid password' });
+    }
+    loginFails.delete(String(phone));
 
     const token = jwt.sign({ id: user.id, phone: user.phone, isAdmin: user.phone === ADMIN_PHONE }, JWT_SECRET, { expiresIn: '7d' });
     delete user.password; // don't send password hash to client
@@ -155,14 +163,18 @@ app.put('/api/user/update', requireAuth, async (req, res) => {
 });
 
 app.post('/api/wallet/topup', requireAuth, async (req, res) => {
-  const { amount } = req.body;
-  if (!amount || amount <= 0) return res.status(400).json({ error: 'Invalid amount' });
+  const amount = Number(req.body.amount);
+  // Players: up to 500 at a time, and only while the balance stays within 2000. Admin is not limited.
+  const maxTopup = req.user.isAdmin ? 1000000 : 500;
+  const maxBalance = req.user.isAdmin ? 2000000000 : 2000;
+  if (!Number.isInteger(amount) || amount <= 0 || amount > maxTopup) return res.status(400).json({ error: `Enter a whole amount from 1 to ${maxTopup}` });
 
   try {
-    await runQuery('UPDATE users SET walletBalance = walletBalance + ? WHERE id = ?', [amount, req.user.id]);
+    const added = await runQuery('UPDATE users SET walletBalance = walletBalance + ? WHERE id = ? AND walletBalance + ? <= ?', [amount, req.user.id, amount, maxBalance]);
+    if (!added.changes) return res.status(400).json({ error: `Wallet balance cannot go above ${maxBalance}` });
     await runQuery(
       `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}`, req.user.id, amount, 'credit', 'Wallet Top-up', new Date().toISOString()]
+      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, req.user.id, amount, 'credit', 'Wallet Top-up', new Date().toISOString()]
     );
     const user = await getQuery('SELECT id, phone, name, email, walletBalance FROM users WHERE id = ?', [req.user.id]);
     res.json({ user });
@@ -249,26 +261,29 @@ app.delete('/api/contests/:id', requireAuth, requireAdmin, async (req, res) => {
 });
 
 app.post('/api/contests/buy', requireAuth, async (req, res) => {
-  const { contestId, quantity } = req.body;
-  if (!quantity || quantity <= 0) return res.status(400).json({ error: 'Invalid quantity' });
+  const { contestId } = req.body;
+  const quantity = Number(req.body.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return res.status(400).json({ error: 'Buy 1 to 100 tickets at a time' });
 
   try {
     const contest = await getQuery('SELECT * FROM contests WHERE id = ?', [contestId]);
     if (!contest) return res.status(404).json({ error: 'Contest not found' });
     if (contest.status !== 'live') return res.status(400).json({ error: 'Contest is not live' });
-    if (contest.ticketsSold + quantity > contest.totalTickets) return res.status(400).json({ error: 'Not enough tickets left' });
-
-    const user = await getQuery('SELECT * FROM users WHERE id = ?', [req.user.id]);
     const totalCost = contest.entryFee * quantity;
-    if (user.walletBalance < totalCost) return res.status(400).json({ error: 'Insufficient wallet balance' });
 
-    // Deduct balance
-    await runQuery('UPDATE users SET walletBalance = walletBalance - ? WHERE id = ?', [totalCost, req.user.id]);
+    // Reserve seats first, then take payment. Each check is part of its update, so parallel requests cannot pass twice.
+    const seats = await runQuery("UPDATE contests SET ticketsSold = ticketsSold + ? WHERE id = ? AND status = 'live' AND ticketsSold + ? <= totalTickets", [quantity, contestId, quantity]);
+    if (!seats.changes) return res.status(400).json({ error: 'Not enough tickets left' });
+    const paid = await runQuery('UPDATE users SET walletBalance = walletBalance - ? WHERE id = ? AND walletBalance >= ?', [totalCost, req.user.id, totalCost]);
+    if (!paid.changes) {
+      await runQuery('UPDATE contests SET ticketsSold = ticketsSold - ? WHERE id = ?', [quantity, contestId]);
+      return res.status(400).json({ error: 'Insufficient wallet balance' });
+    }
     
     // Add transaction
     await runQuery(
       `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}`, req.user.id, totalCost, 'debit', `Bought ${quantity} tickets for ${contest.title}`, new Date().toISOString()]
+      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, req.user.id, totalCost, 'debit', `Bought ${quantity} tickets for ${contest.title}`, new Date().toISOString()]
     );
 
     // Add tickets and update contest
@@ -279,7 +294,6 @@ app.post('/api/contests/buy', requireAuth, async (req, res) => {
         [ticketId, req.user.id, contestId, new Date().toISOString()]
       );
     }
-    await runQuery('UPDATE contests SET ticketsSold = ticketsSold + ? WHERE id = ?', [quantity, contestId]);
 
     res.json({ success: true });
   } catch (err) {
@@ -308,7 +322,7 @@ app.delete('/api/admin/remove-user', requireAuth, requireAdmin, async (req, res)
     await runQuery('UPDATE users SET walletBalance = walletBalance + ? WHERE id = ?', [refundAmount, user.id]);
     await runQuery(
       `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}`, user.id, refundAmount, 'credit', `Refund for removal from ${contest.title}`, new Date().toISOString()]
+      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, user.id, refundAmount, 'credit', `Refund for removal from ${contest.title}`, new Date().toISOString()]
     );
 
     // Delete tickets & update count
@@ -339,7 +353,7 @@ app.post('/api/admin/draw-winner', requireAuth, requireAdmin, async (req, res) =
     await runQuery('UPDATE users SET walletBalance = walletBalance + 5000 WHERE id = ?', [winnerUser.id]);
     await runQuery(
       `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}`, winnerUser.id, 5000, 'credit', `Winner Prize for ${contest.title}`, new Date().toISOString()]
+      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, winnerUser.id, 5000, 'credit', `Winner Prize for ${contest.title}`, new Date().toISOString()]
     );
 
     res.json({ winner: { name: winnerUser.name, phone: winnerUser.phone, ticketId: winningTicket.id } });
