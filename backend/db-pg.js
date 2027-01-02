@@ -29,6 +29,7 @@ const tables = {
   connections: "id SERIAL PRIMARY KEY, user_id_1 INTEGER REFERENCES users(id), user_id_2 INTEGER REFERENCES users(id), status TEXT DEFAULT 'pending', created_at TEXT, UNIQUE(user_id_1, user_id_2)",
   messages: 'id SERIAL PRIMARY KEY, sender_id INTEGER REFERENCES users(id), receiver_id INTEGER REFERENCES users(id), message TEXT, read_status INTEGER DEFAULT 0, created_at TEXT',
   quizzes: 'id SERIAL PRIMARY KEY, title TEXT, subject TEXT, questions TEXT, created_at TEXT',
+  quiz_scores: 'id SERIAL PRIMARY KEY, quiz_id INTEGER, userId INTEGER REFERENCES users(id), score INTEGER, total INTEGER, created_at TEXT, UNIQUE(quiz_id, userId)',
   news: 'id SERIAL PRIMARY KEY, title TEXT, body TEXT, link TEXT, created_at TEXT',
 };
 

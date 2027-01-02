@@ -1,3 +1,4 @@
+import ForgotPassword from './ForgotPassword';
 import { API_URL } from '../config';
 import React, { useState } from 'react';
 import { X, LogIn, UserPlus } from 'lucide-react';
@@ -101,14 +102,16 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
         <button className="modal-close" onClick={onClose}><X size={20} /></button>
 
         <h2 style={{ textAlign: 'center', marginBottom: '10px' }}>
-          {mode === 'login' ? 'Welcome Back' : 'Create Account'}
+          {mode === 'login' ? 'Welcome Back' : mode === 'forgot' ? 'Reset Password' : 'Create Account'}
         </h2>
         <p style={{ textAlign: 'center', color: 'var(--text-secondary)', marginBottom: '25px', fontSize: '0.9rem' }}>
-          {mode === 'login' ? 'Login with your phone and password' : 'Get 1,000 free credits on signup!'}
+          {mode === 'login' ? 'Login with your phone and password' : mode === 'forgot' ? 'We will email you a code' : 'Get 1,000 free credits on signup!'}
         </p>
 
         {error && <div className="error-message" style={{ marginBottom: '20px' }}>{error}</div>}
 
+        {mode === 'forgot' ? <ForgotPassword onDone={() => { setError(''); setMode('login'); }} /> : (
+        <>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           {mode === 'register' && (
             <>
@@ -187,6 +190,11 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
             {loading ? 'Processing...' : mode === 'login' ? 'Login' : codeSent ? 'Verify and register' : 'Send code'}
           </button>
         </form>
+        {mode === 'login' && (
+          <p style={{ textAlign: 'center', marginTop: 12 }}>
+            <button type="button" className="nav-btn" onClick={() => { setError(''); setMode('forgot'); }}>Forgot password?</button>
+          </p>
+        )}
 
         <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
           {mode === 'login' ? (
@@ -195,6 +203,8 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
             <p>Already have an account? <span style={{ color: 'var(--accent-purple)', cursor: 'pointer', fontWeight: 600 }} onClick={() => setMode('login')}>Login</span></p>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

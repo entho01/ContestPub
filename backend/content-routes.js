@@ -53,8 +53,19 @@ module.exports = (app, requireAuth, requireAdmin) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
     const given = req.body.answers || [];
     const questions = JSON.parse(row.questions);
-    const score = questions.filter((q, i) => text(given[i]).toLowerCase() === q.answer.toLowerCase()).length;
-    res.json({ score, total: questions.length });
+    const review = questions.map((q, i) => ({
+      question: q.question, given: text(given[i]), answer: q.answer,
+      correct: text(given[i]).toLowerCase() === q.answer.toLowerCase(),
+    }));
+    const score = review.filter(r => r.correct).length;
+    // Only the first attempt counts, because the answers are shown afterwards
+    await runQuery('INSERT INTO quiz_scores (quiz_id, userId, score, total, created_at) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING',
+      [row.id, req.user.id, score, questions.length, now()]);
+    res.json({ score, total: questions.length, review });
+  }));
+
+  app.get('/api/leaderboard', requireAuth, safe(async (req, res) => {
+    res.json(await allQuery('SELECT u.id, u.name, SUM(s.score) AS points, COUNT(*) AS quizzes FROM quiz_scores s JOIN users u ON u.id = s.userId GROUP BY u.id, u.name ORDER BY points DESC, quizzes ASC LIMIT 10'));
   }));
 
   app.get('/api/news', safe(async (req, res) => res.json(await allQuery('SELECT * FROM news ORDER BY id DESC LIMIT 100'))));
@@ -81,6 +92,7 @@ module.exports = (app, requireAuth, requireAdmin) => {
   for (const table of ['quizzes', 'news'])
     app.delete(`/api/${table}/:id`, admin, safe(async (req, res) => {
       await runQuery(`DELETE FROM ${table} WHERE id = ?`, [req.params.id]);
+      if (table === 'quizzes') await runQuery('DELETE FROM quiz_scores WHERE quiz_id = ?', [req.params.id]);
       res.json({ success: true });
     }));
 };

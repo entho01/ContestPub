@@ -129,7 +129,7 @@ export default function UserProfile({ user, onUpdate, token }) {
             <div>
               <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Wallet Balance</label>
               <p style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--accent-green)', margin: '8px 0 0 0' }}>
-                ₹ {user?.balance || 0}
+                {user?.balance || 0} credits
               </p>
             </div>
 

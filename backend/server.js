@@ -93,6 +93,62 @@ app.post('/api/auth/send-otp', async (req, res) => {
   }
 });
 
+const resets = new Map(); // email -> { code, userId, expires, sentAt, tries }
+
+app.post('/api/auth/forgot', async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  const { BREVO_API_KEY, SENDER_EMAIL } = process.env;
+  if (!BREVO_API_KEY || !SENDER_EMAIL) return res.status(500).json({ error: 'Email is not set up yet' });
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== sentDay) { sentDay = today; sentToday = 0; }
+  // The reply is the same whether or not the account exists
+  const done = () => res.json({ success: true });
+  try {
+    const user = await getQuery('SELECT id, phone FROM users WHERE LOWER(email) = ?', [email]);
+    const last = resets.get(email);
+    // The admin password is never reset by email
+    if (!user || user.phone === ADMIN_PHONE || sentToday >= 250 || (last && Date.now() - last.sentAt < 60000)) return done();
+    const code = String(crypto.randomInt(100000, 1000000));
+    resets.set(email, { code, userId: user.id, phone: user.phone, expires: Date.now() + 10 * 60000, sentAt: Date.now(), tries: 0 });
+    sentToday++;
+    const mail = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'api-key': BREVO_API_KEY },
+      body: JSON.stringify({
+        sender: { name: 'ContestPub', email: SENDER_EMAIL },
+        to: [{ email }],
+        subject: 'Reset your ContestPub password',
+        textContent: `Your password reset code is ${code}. It is valid for 10 minutes. Your login phone number is ${user.phone}.`
+      })
+    });
+    if (!mail.ok) console.error('Brevo error:', mail.status, await mail.text());
+    done();
+  } catch (err) {
+    console.error('Reset error:', err.message);
+    res.status(500).json({ error: 'Could not send the code' });
+  }
+});
+
+app.post('/api/auth/reset', async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  const password = String(req.body.password || '');
+  if (password.length < 6) return res.status(400).json({ error: 'Password needs at least 6 characters' });
+  const entry = resets.get(email);
+  if (!entry || entry.expires < Date.now() || entry.tries >= 5) return res.status(400).json({ error: 'Code expired. Ask for a new one.' });
+  if (String(req.body.otp || '').trim() !== entry.code) {
+    entry.tries++;
+    return res.status(400).json({ error: 'Wrong code' });
+  }
+  resets.delete(email);
+  try {
+    await runQuery('UPDATE users SET password = ? WHERE id = ?', [await bcrypt.hash(password, 10), entry.userId]);
+    loginFails.delete(entry.phone);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
 app.post('/api/auth/register', async (req, res) => {
   const { phone, password, name, otp } = req.body;
   const email = cleanEmail(req.body.email);
@@ -504,6 +560,7 @@ app.get('/api/users/discover', requireAuth, async (req, res) => {
     
     const connections = await allQuery(`
       SELECT 
+        id,
         CASE 
           WHEN user_id_1 = ? THEN user_id_2 
           ELSE user_id_1 
@@ -515,12 +572,13 @@ app.get('/api/users/discover', requireAuth, async (req, res) => {
     
     const connectionMap = {};
     connections.forEach(c => {
-      connectionMap[c.connected_user_id] = c.status;
+      connectionMap[c.connected_user_id] = c;
     });
     
     const usersWithStatus = allUsers.map(u => ({
       ...u,
-      connectionStatus: connectionMap[u.id] || 'none'
+      connectionStatus: connectionMap[u.id]?.status || 'none',
+      connectionId: connectionMap[u.id]?.id
     }));
     
     res.json(usersWithStatus);
@@ -601,7 +659,6 @@ app.get('/api/connections', requireAuth, async (req, res) => {
           WHEN c.user_id_1 = ? THEN c.user_id_2 
           ELSE c.user_id_1 
         END as user_id,
-        u.id,
         u.name
       FROM connections c
       JOIN users u ON (
@@ -777,7 +834,8 @@ Features (names match the top bar):
 - A winner is drawn by the admin and receives 5000 credits.
 - Community: public comments; users can delete their own.
 - Tech News: headlines posted by the admin; click a headline to read it.
-- Quizzes (login needed): attempt a quiz and see your score.
+- Quizzes (login needed): attempt a quiz, see your score and the correct answers. The first attempt counts on the leaderboard.
+- Forgot password: use the link on the login form.
 - Users: see other members and send connection requests.
 - Messages: private chat with accepted connections.
 - Profile: view and update account details.
