@@ -80,4 +80,22 @@ const runQuery = async (sql, params) => {
 const getQuery = async (sql, params) => (await query(sql, params)).rows[0];
 const allQuery = async (sql, params) => (await query(sql, params)).rows;
 
-module.exports = { runQuery, getQuery, allQuery };
+// Runs every query in `work` on one connection: all of them are saved, or none
+async function transaction(work) {
+  await ready;
+  const client = await pool.connect();
+  const run = async (sql, params) => ({ changes: (await client.query(convert(sql), params)).rowCount });
+  try {
+    await client.query('BEGIN');
+    const result = await work(run);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { runQuery, getQuery, allQuery, transaction };

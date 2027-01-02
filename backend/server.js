@@ -4,7 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { getQuery, runQuery, allQuery } = require('./db-pg');
+const { getQuery, runQuery, allQuery, transaction } = require('./db-pg');
 
 const app = express();
 app.use(cors());
@@ -388,32 +388,29 @@ app.post('/api/contests/buy', requireAuth, async (req, res) => {
     if (contest.status !== 'live') return res.status(400).json({ error: 'Contest is not live' });
     const totalCost = contest.entryFee * quantity;
 
-    // Reserve seats first, then take payment. Each check is part of its update, so parallel requests cannot pass twice.
-    const seats = await runQuery("UPDATE contests SET ticketsSold = ticketsSold + ? WHERE id = ? AND status = 'live' AND ticketsSold + ? <= totalTickets", [quantity, contestId, quantity]);
-    if (!seats.changes) return res.status(400).json({ error: 'Not enough tickets left' });
-    const paid = await runQuery('UPDATE users SET walletBalance = walletBalance - ? WHERE id = ? AND walletBalance >= ?', [totalCost, req.user.id, totalCost]);
-    if (!paid.changes) {
-      await runQuery('UPDATE contests SET ticketsSold = ticketsSold - ? WHERE id = ?', [quantity, contestId]);
-      return res.status(400).json({ error: 'Insufficient wallet balance' });
-    }
-    
-    // Add transaction
-    await runQuery(
-      `INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)`,
-      [`tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, req.user.id, totalCost, 'debit', `Bought ${quantity} tickets for ${contest.title}`, new Date().toISOString()]
-    );
+    // One transaction: if any step fails, no seats are taken and no money moves.
+    // Each check is part of its update, so parallel requests cannot pass twice.
+    const now = new Date().toISOString();
+    await transaction(async run => {
+      const fail = message => { throw Object.assign(new Error(message), { userMessage: message }); };
 
-    // Add tickets and update contest
-    for (let i = 0; i < quantity; i++) {
-      const ticketId = `TKT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-      await runQuery(
-        `INSERT INTO tickets (id, userId, contestId, purchasedAt) VALUES (?, ?, ?, ?)`,
-        [ticketId, req.user.id, contestId, new Date().toISOString()]
-      );
-    }
+      const seats = await run("UPDATE contests SET ticketsSold = ticketsSold + ? WHERE id = ? AND status = 'live' AND ticketsSold + ? <= totalTickets", [quantity, contestId, quantity]);
+      if (!seats.changes) fail('Not enough tickets left');
+      const paid = await run('UPDATE users SET walletBalance = walletBalance - ? WHERE id = ? AND walletBalance >= ?', [totalCost, req.user.id, totalCost]);
+      if (!paid.changes) fail('Insufficient wallet balance');
+
+      await run('INSERT INTO transactions (id, userId, amount, type, description, date) VALUES (?, ?, ?, ?, ?, ?)',
+        [`tx-${crypto.randomUUID()}`, req.user.id, totalCost, 'debit', `Bought ${quantity} tickets for ${contest.title}`, now]);
+      for (let i = 0; i < quantity; i++) {
+        await run('INSERT INTO tickets (id, userId, contestId, purchasedAt) VALUES (?, ?, ?, ?)',
+          [`TKT-${crypto.randomBytes(5).toString('hex').toUpperCase()}`, req.user.id, contestId, now]);
+      }
+    });
 
     res.json({ success: true });
   } catch (err) {
+    if (err.userMessage) return res.status(400).json({ error: err.userMessage });
+    console.error('Buy error:', err.message);
     res.status(500).json({ error: 'Database error' });
   }
 });

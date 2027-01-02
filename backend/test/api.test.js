@@ -81,3 +81,32 @@ test('disconnect uses the connection id', async () => {
   assert.ok(me.connectionId);
   assert.strictEqual((await call(`/connections/${me.connectionId}`, { token: user, method: 'DELETE' })).status, 200);
 });
+
+test('a failed purchase leaves wallet and seats unchanged', async () => {
+  const { Client } = require('pg');
+  const client = new Client({ connectionString: db });
+  await client.connect();
+  const state = async () => [(await call('/user', { token: user })).data.user.walletBalance,
+    (await call('/contests')).data.find(c => c.id === 'contest-pubg-live-101').ticketsSold];
+  const before = await state();
+  // Make saving the ticket fail after the money has been taken
+  await client.query('ALTER TABLE tickets ADD CONSTRAINT block_tickets CHECK (false) NOT VALID');
+  try {
+    const res = await call('/contests/buy', { token: user, body: { contestId: 'contest-pubg-live-101', quantity: 1 } });
+    assert.strictEqual(res.status, 500);
+    assert.deepStrictEqual(await state(), before);
+  } finally {
+    await client.query('ALTER TABLE tickets DROP CONSTRAINT block_tickets');
+    await client.end();
+  }
+});
+
+test('parallel purchases cannot overspend', async () => {
+  const wallet = async () => (await call('/user', { token: user })).data.user.walletBalance;
+  const start = await wallet();
+  const results = await Promise.all(Array.from({ length: 10 }, () =>
+    call('/contests/buy', { token: user, body: { contestId: 'contest-pubg-live-101', quantity: 2 } })));
+  const bought = results.filter(r => r.status === 200).length;
+  assert.strictEqual(bought, Math.floor(start / 300));
+  assert.strictEqual(await wallet(), start - bought * 300);
+});
