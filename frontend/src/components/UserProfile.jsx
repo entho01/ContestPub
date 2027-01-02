@@ -184,6 +184,8 @@ export default function UserProfile({ user, onUpdate, token }) {
               <input
                 type="tel"
                 name="phone"
+                readOnly
+                title="Cannot be changed"
                 value={formData.phone}
                 onChange={handleChange}
                 style={{
@@ -206,6 +208,8 @@ export default function UserProfile({ user, onUpdate, token }) {
               <input
                 type="email"
                 name="email"
+                readOnly
+                title="Cannot be changed"
                 value={formData.email}
                 onChange={handleChange}
                 style={{

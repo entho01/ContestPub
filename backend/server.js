@@ -212,10 +212,10 @@ app.get('/api/user', requireAuth, async (req, res) => {
 });
 
 app.put('/api/user/update', requireAuth, async (req, res) => {
-  const { name, email } = req.body;
+  const { name } = req.body; // email was verified at signup, so it cannot be changed here
   if (!name) return res.status(400).json({ error: 'Name is required' });
   try {
-    await runQuery('UPDATE users SET name = ?, email = ? WHERE id = ?', [name, email || '', req.user.id]);
+    await runQuery('UPDATE users SET name = ? WHERE id = ?', [name, req.user.id]);
     const user = await getQuery('SELECT id, phone, name, email, walletBalance FROM users WHERE id = ?', [req.user.id]);
     res.json({ user });
   } catch (err) {
