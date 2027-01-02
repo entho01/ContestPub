@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Radio, CalendarClock, MessagesSquare, Newspaper, HelpCircle, Mail, Shield, Users, User, LogOut, LogIn } from 'lucide-react';
+import { Ticket, Radio, CalendarClock, MessagesSquare, Newspaper, HelpCircle, Mail, Shield, Users, User, LogOut, LogIn } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import ContestCard from './components/ContestCard';
 import MyTickets from './components/MyTickets';
@@ -215,6 +215,12 @@ export default function App() {
               </button>
             )}
 
+            {user && (
+              <button className={`nav-btn ${activeTab === 'tickets' ? 'active' : ''}`} onClick={() => { fetchUser(); setActiveTab('tickets'); }}>
+                <Ticket size={16} /> My Tickets
+              </button>
+            )}
+
             {/* Admin Button */}
             {isAdminUser && (
               <button className={`nav-btn ${activeTab === 'admin' ? 'active' : ''}`} onClick={() => setActiveTab('admin')}>
@@ -305,6 +311,13 @@ export default function App() {
 
         {activeTab === 'users' && user && (
           <AllUsers token={token} />
+        )}
+
+        {activeTab === 'tickets' && user && (
+          <div>
+            <h2>My Tickets</h2>
+            <MyTickets tickets={user.tickets} userPhone={user.phone} />
+          </div>
         )}
 
         {activeTab === 'profile' && user && (

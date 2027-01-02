@@ -29,7 +29,7 @@ export default function MyTickets({ tickets, userPhone }) {
       {tickets.map(ticket => {
         const isWinner = ticket.contest?.winnerPhone === userPhone;
         const hasWinnerDrawn = !!ticket.contest?.winnerPhone;
-        const isEnded = ticket.contest?.status === 'ended';
+        const isEnded = ticket.contest?.status === 'completed';
 
         return (
           <div key={ticket.id} className="ticket-stub">
@@ -57,7 +57,7 @@ export default function MyTickets({ tickets, userPhone }) {
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Ticket Price:</span>
                 <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
-                  {ticket.contest?.ticketPrice} credits
+                  {ticket.contest?.entryFee} credits
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -97,7 +97,7 @@ export default function MyTickets({ tickets, userPhone }) {
 
             {!hasWinnerDrawn && isEnded && (
               <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--card-border)', color: 'var(--text-muted)', padding: '10px', borderRadius: '8px', textAlign: 'center', fontSize: '0.85rem', fontWeight: 500 }}>
-                Awaiting winner drawing...
+                Winner drawn. If you won, the credits are in your wallet.
               </div>
             )}
 
