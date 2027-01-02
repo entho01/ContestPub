@@ -1088,3 +1088,23 @@ body {
   --accent-purple: #4d7c0f;
   --gradient-dark: linear-gradient(180deg, #0d2417 0%, #07130c 100%);
 }
+
+/* Login and signup forms */
+.modal-content { max-height: 90vh; overflow-y: auto; }
+.modal-content form label { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+.modal-content form input {
+  display: block; width: 100%; box-sizing: border-box; padding: 11px 14px; font: inherit; font-size: 16px;
+  border: 1px solid var(--card-border); border-radius: 10px; outline: none;
+}
+.modal-content form input:focus { border-color: var(--accent-purple); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25); }
+
+.app-nav .nav-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Phones: one swipeable row of menu items */
+@media (max-width: 768px) {
+  .app-nav { padding: 10px 12px !important; gap: 8px !important; }
+  .app-nav > div:first-child { width: 100%; min-width: 0; gap: 8px !important; }
+  .app-links { width: 100%; flex-wrap: nowrap !important; overflow-x: auto; gap: 4px !important; scrollbar-width: none; }
+  .app-nav .nav-btn { flex: 0 0 auto; padding: 8px 10px; font-size: 0.85rem; }
+  .app-actions { width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 8px !important; }
+}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MessageSquare } from 'lucide-react';
+import { Radio, CalendarClock, MessagesSquare, Newspaper, HelpCircle, Mail, Shield, Users, User, LogOut, LogIn } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import ContestCard from './components/ContestCard';
 import MyTickets from './components/MyTickets';
@@ -173,7 +173,7 @@ export default function App() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-primary)' }}>
       {/* Navbar */}
-      <nav style={{
+      <nav className="app-nav" style={{
         background: 'var(--card-bg)',
         borderBottom: '1px solid var(--card-border)',
         padding: '15px 30px',
@@ -188,61 +188,61 @@ export default function App() {
       }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '20px' }}>
           <h1 style={{ margin: 0, color: 'var(--accent-pink)', fontSize: '1.5rem', fontWeight: 800 }}>🏆 ContestPub</h1>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <div className="app-links" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <button className={`nav-btn ${activeTab === 'live' ? 'active' : ''}`} onClick={() => setActiveTab('live')}>
-              <MessageSquare size={16} /> Live
+              <Radio size={16} /> Live
             </button>
             <button className={`nav-btn ${activeTab === 'upcoming' ? 'active' : ''}`} onClick={() => setActiveTab('upcoming')}>
-              <MessageSquare size={16} /> Upcoming
+              <CalendarClock size={16} /> Upcoming
             </button>
             <button className={`nav-btn ${activeTab === 'community' ? 'active' : ''}`} onClick={() => setActiveTab('community')}>
-              <MessageSquare size={16} /> Community
+              <MessagesSquare size={16} /> Community
             </button>
 
             <button className={`nav-btn ${activeTab === 'news' ? 'active' : ''}`} onClick={() => setActiveTab('news')}>
-              Tech News
+              <Newspaper size={16} /> Tech News
             </button>
             {token && (
               <button className={`nav-btn ${activeTab === 'quizzes' ? 'active' : ''}`} onClick={() => setActiveTab('quizzes')}>
-                Quizzes
+                <HelpCircle size={16} /> Quizzes
               </button>
             )}
 
             {user && (
               <button className={`nav-btn ${activeTab === 'messages' ? 'active' : ''}`} onClick={() => setActiveTab('messages')}>
-                <MessageSquare size={16} /> Messages
+                <Mail size={16} /> Messages
               </button>
             )}
 
             {/* Admin Button */}
             {isAdminUser && (
               <button className={`nav-btn ${activeTab === 'admin' ? 'active' : ''}`} onClick={() => setActiveTab('admin')}>
-                <MessageSquare size={16} /> Admin
+                <Shield size={16} /> Admin
               </button>
             )}
 
             <button className={`nav-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>
-              <MessageSquare size={16} /> Users
+              <Users size={16} /> Users
             </button>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+        <div className="app-actions" style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
           <ThemePicker />
           {user && (
             <>
               <span style={{ color: 'var(--text-secondary)' }}>💰 {user.balance ?? 0}</span>
               <button className="nav-btn" onClick={() => setActiveTab('profile')}>
-                <MessageSquare size={16} /> Profile
+                <User size={16} /> Profile
               </button>
               <button className="nav-btn" onClick={handleLogout}>
-                Logout
+                <LogOut size={16} /> Logout
               </button>
             </>
           )}
           {!token && (
             <button className="nav-btn" onClick={() => setIsAuthOpen(true)}>
-              Login
+              <LogIn size={16} /> Login
             </button>
           )}
         </div>

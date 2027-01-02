@@ -7,12 +7,17 @@ export default function ContestCard({ contest, onBuyTickets, isLoggedIn }) {
 
   // Calculates the ticking countdown timer
   useEffect(() => {
-    if (contest.status === 'ended') {
+    if (contest.status === 'ended' || contest.status === 'completed') {
       setTimeLeft('Contest Ended');
       return;
     }
 
-    const targetDate = new Date(contest.status === 'upcoming' ? contest.startDate : contest.endDate);
+    // The server stores one `date`: 'Live Now' for live contests, a start time for upcoming ones
+    const targetDate = new Date(contest.date);
+    if (Number.isNaN(targetDate.getTime())) {
+      setTimeLeft(contest.status === 'upcoming' ? 'Soon' : 'Open now');
+      return;
+    }
 
     const updateTimer = () => {
       const now = new Date();
@@ -97,7 +102,7 @@ export default function ContestCard({ contest, onBuyTickets, isLoggedIn }) {
           <div className="timer-container">
             <Clock size={16} style={{ color: 'var(--text-secondary)' }} />
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {contest.status === 'upcoming' ? 'Starts in:' : contest.status === 'ended' ? 'Status:' : 'Time Left:'}
+              {contest.status === 'upcoming' ? 'Starts in:' : 'Status:'}
             </span>
             <span className="timer-digits">{timeLeft}</span>
           </div>
