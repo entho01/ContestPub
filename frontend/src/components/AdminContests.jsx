@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api, box, field } from './contentApi';
 
-const blank = { title: '', description: '', entryFee: '', totalTickets: '', status: 'live', date: '' };
+const blank = { title: '', description: '', entryFee: '', totalTickets: '', maxPerUser: 2, status: 'live', date: '' };
 
 // datetime-local needs local time without a zone
 const toInput = iso => {
@@ -39,7 +39,9 @@ export default function AdminContests({ token, onChange }) {
     if (form.status === 'upcoming' && !toInput(form.date)) return setMsg('Choose the start date and time.');
     if (form.id && totalTickets < form.ticketsSold) return setMsg(`${form.ticketsSold} tickets are already sold.`);
     const date = form.status === 'live' ? 'Live Now' : form.status === 'upcoming' ? new Date(form.date).toISOString() : form.date;
-    const body = { ...form, entryFee, totalTickets, date };
+    const maxPerUser = Number(form.maxPerUser);
+    if (!Number.isInteger(maxPerUser) || maxPerUser < 1 || maxPerUser > 100) return setMsg('Tickets per user must be 1 to 100.');
+    const body = { ...form, entryFee, totalTickets, maxPerUser, date };
     const ok = await run(() => api(form.id ? `/contests/${form.id}` : '/contests', token, form.id ? 'PUT' : 'POST', body), 'Saved');
     if (ok) setForm(blank);
   };
@@ -59,6 +61,8 @@ export default function AdminContests({ token, onChange }) {
         <textarea style={field} rows={3} placeholder="Description" value={form.description} onChange={set('description')} />
         {input('entryFee', 'Entry fee (credits)', 'number')}
         {input('totalTickets', 'Total tickets', 'number')}
+        <label>Max tickets per user</label>
+        {input('maxPerUser', 'Max tickets per user', 'number')}
         <select style={field} value={form.status} onChange={set('status')}>
           <option value="live">Live</option>
           <option value="upcoming">Upcoming</option>
@@ -74,7 +78,7 @@ export default function AdminContests({ token, onChange }) {
       {contests.map(c => (
         <div key={c.id} style={box}>
           <strong>{c.title}</strong>
-          <p>{c.status} · fee {c.entryFee} · sold {c.ticketsSold}/{c.totalTickets}</p>
+          <p>{c.status} · fee {c.entryFee} · sold {c.ticketsSold}/{c.totalTickets} · max {c.maxPerUser} per user</p>
           <button className="nav-btn" onClick={() => { setForm(c); setMsg(''); window.scrollTo(0, 0); }}>Edit</button>
           {c.status === 'live' && <button className="nav-btn" onClick={() => draw(c)}>Draw winner</button>}
           <button className="nav-btn" onClick={() => removeContest(c)}>Delete</button>

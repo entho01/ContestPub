@@ -337,16 +337,23 @@ app.get('/api/contests', async (req, res) => {
   }
 });
 
+// Tickets one user may hold in a contest: 1 to 100, 2 if not given
+const ticketLimit = v => {
+  const n = Number(v || 2);
+  return Number.isInteger(n) && n >= 1 && n <= 100 ? n : 2;
+};
+
 app.post('/api/contests', requireAuth, requireAdmin, async (req, res) => {
   const c = req.body;
   c.id = `contest-${Date.now()}`;
   c.ticketsSold = 0;
+  c.maxPerUser = ticketLimit(c.maxPerUser);
   if (!c.image) c.image = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80';
   
   try {
     await runQuery(
-      `INSERT INTO contests (id, title, description, entryFee, totalTickets, ticketsSold, image, date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [c.id, c.title, c.description, c.entryFee, c.totalTickets, c.ticketsSold, c.image, c.date, c.status]
+      `INSERT INTO contests (id, title, description, entryFee, totalTickets, ticketsSold, image, date, status, maxPerUser) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [c.id, c.title, c.description, c.entryFee, c.totalTickets, c.ticketsSold, c.image, c.date, c.status, c.maxPerUser]
     );
     res.json({ success: true, contest: c });
   } catch (err) {
@@ -358,8 +365,8 @@ app.put('/api/contests/:id', requireAuth, requireAdmin, async (req, res) => {
   const c = req.body;
   try {
     await runQuery(
-      `UPDATE contests SET title=?, description=?, entryFee=?, totalTickets=?, date=?, status=? WHERE id=?`,
-      [c.title, c.description, c.entryFee, c.totalTickets, c.date, c.status, req.params.id]
+      `UPDATE contests SET title=?, description=?, entryFee=?, totalTickets=?, date=?, status=?, maxPerUser=? WHERE id=?`,
+      [c.title, c.description, c.entryFee, c.totalTickets, c.date, c.status, ticketLimit(c.maxPerUser), req.params.id]
     );
     res.json({ success: true });
   } catch (err) {
@@ -396,6 +403,9 @@ app.post('/api/contests/buy', requireAuth, async (req, res) => {
 
       const seats = await run("UPDATE contests SET ticketsSold = ticketsSold + ? WHERE id = ? AND status = 'live' AND ticketsSold + ? <= totalTickets", [quantity, contestId, quantity]);
       if (!seats.changes) fail('Not enough tickets left');
+      const owned = Number((await run('SELECT COUNT(*) AS count FROM tickets WHERE userId = ? AND contestId = ?', [req.user.id, contestId])).rows[0].count);
+      const limit = ticketLimit(contest.maxPerUser);
+      if (owned + quantity > limit) fail(`Limit is ${limit} tickets per user. You already have ${owned}.`);
       const paid = await run('UPDATE users SET walletBalance = walletBalance - ? WHERE id = ? AND walletBalance >= ?', [totalCost, req.user.id, totalCost]);
       if (!paid.changes) fail('Insufficient wallet balance');
 

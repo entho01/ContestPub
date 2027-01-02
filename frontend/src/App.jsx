@@ -351,12 +351,13 @@ export default function App() {
             width: '90%'
           }}>
             <h3>Buy Tickets for {selectedContest.title}</h3>
-            <p>Total: {selectedContest.entryFee * (parseInt(buyQty) || 0)} credits</p>
+            <p>Total: {selectedContest.entryFee * (parseInt(buyQty) || 0)} credits (max {selectedContest.maxPerUser || 2} per user)</p>
             <input
               type="number"
               value={buyQty}
               onChange={(e) => setBuyQty(e.target.value)}
               min="1"
+              max={selectedContest.maxPerUser || 2}
               placeholder="Quantity"
               style={{
                 width: '100%',

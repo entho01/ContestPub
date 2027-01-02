@@ -103,10 +103,19 @@ test('a failed purchase leaves wallet and seats unchanged', async () => {
 
 test('parallel purchases cannot overspend', async () => {
   const wallet = async () => (await call('/user', { token: user })).data.user.walletBalance;
+  await call('/contests/contest-pubg-live-101', { token: admin, method: 'PUT', body: { ...(await call('/contests')).data.find(c => c.id === 'contest-pubg-live-101'), maxPerUser: 100 } });
   const start = await wallet();
   const results = await Promise.all(Array.from({ length: 10 }, () =>
     call('/contests/buy', { token: user, body: { contestId: 'contest-pubg-live-101', quantity: 2 } })));
   const bought = results.filter(r => r.status === 200).length;
   assert.strictEqual(bought, Math.floor(start / 300));
   assert.strictEqual(await wallet(), start - bought * 300);
+});
+
+test('a user cannot pass the ticket limit, even with parallel requests', async () => {
+  const buy = () => call('/contests/buy', { token: user, body: { contestId: 'contest-bgmi-live-102', quantity: 1 } });
+  await call('/wallet/topup', { token: user, body: { amount: 500 } });
+  await call('/wallet/topup', { token: user, body: { amount: 500 } });
+  const results = await Promise.all([buy(), buy(), buy(), buy()]);
+  assert.strictEqual(results.filter(r => r.status === 200).length, 2);
 });

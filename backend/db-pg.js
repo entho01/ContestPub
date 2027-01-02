@@ -22,7 +22,7 @@ function convert(sql) {
 
 const tables = {
   users: 'id SERIAL PRIMARY KEY, phone TEXT UNIQUE, password TEXT, name TEXT, email TEXT, walletBalance INTEGER DEFAULT 0, createdAt TEXT',
-  contests: 'id TEXT PRIMARY KEY, title TEXT, description TEXT, entryFee INTEGER, totalTickets INTEGER, ticketsSold INTEGER DEFAULT 0, image TEXT, date TEXT, status TEXT',
+  contests: 'id TEXT PRIMARY KEY, title TEXT, description TEXT, entryFee INTEGER, totalTickets INTEGER, ticketsSold INTEGER DEFAULT 0, image TEXT, date TEXT, status TEXT, maxPerUser INTEGER DEFAULT 2',
   tickets: 'id TEXT PRIMARY KEY, userId INTEGER REFERENCES users(id), contestId TEXT REFERENCES contests(id), purchasedAt TEXT',
   transactions: 'id TEXT PRIMARY KEY, userId INTEGER REFERENCES users(id), amount INTEGER, type TEXT, description TEXT, date TEXT',
   comments: 'id TEXT PRIMARY KEY, userId INTEGER REFERENCES users(id), message TEXT, date TEXT',
@@ -39,6 +39,9 @@ async function init() {
     // Blocks Supabase's public API from reading these tables. This server is the owner, so it is unaffected.
     await pool.query(`ALTER TABLE ${name} ENABLE ROW LEVEL SECURITY`);
   }
+
+  // Adds the column to a contests table created earlier; existing contests get the default of 2
+  await pool.query(convert('ALTER TABLE contests ADD COLUMN IF NOT EXISTS maxPerUser INTEGER DEFAULT 2'));
 
   const phone = process.env.ADMIN_PHONE || '8468056356';
   const admin = await pool.query('SELECT id FROM users WHERE phone = $1', [phone]);
@@ -84,7 +87,10 @@ const allQuery = async (sql, params) => (await query(sql, params)).rows;
 async function transaction(work) {
   await ready;
   const client = await pool.connect();
-  const run = async (sql, params) => ({ changes: (await client.query(convert(sql), params)).rowCount });
+  const run = async (sql, params) => {
+    const res = await client.query(convert(sql), params);
+    return { changes: res.rowCount, rows: res.rows };
+  };
   try {
     await client.query('BEGIN');
     const result = await work(run);
