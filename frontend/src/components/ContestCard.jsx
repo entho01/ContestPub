@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Ticket, Clock, Trophy, ShieldAlert } from 'lucide-react';
 
-export default function ContestCard({ contest, onBuyTickets, isLoggedIn }) {
+export default function ContestCard({ contest, onBuyTickets, isLoggedIn, onAuthRequest }) {
+  const [askLogin, setAskLogin] = useState(false);
   const [timeLeft, setTimeLeft] = useState('');
   const [percentSold, setPercentSold] = useState(0);
 
@@ -108,14 +109,23 @@ export default function ContestCard({ contest, onBuyTickets, isLoggedIn }) {
           </div>
 
           {contest.status === 'live' && (
-            <button 
-              className="btn-primary" 
-              style={{ padding: '8px 16px', fontSize: '0.85rem' }}
-              onClick={() => onBuyTickets(contest)}
-              disabled={contest.ticketsSold >= contest.totalTickets}
-            >
-              {contest.ticketsSold >= contest.totalTickets ? 'Sold Out' : 'Buy Ticket'}
-            </button>
+            <div style={{ position: 'relative' }}>
+              {askLogin && !isLoggedIn && (
+                <div role="dialog" style={{ position: 'absolute', bottom: 'calc(100% + 10px)', right: 0, width: 220, padding: 14, borderRadius: 12, zIndex: 20, textAlign: 'center', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--card-border)', boxShadow: '0 8px 30px rgba(0,0,0,0.35)' }}>
+                  <p style={{ margin: '0 0 10px', fontSize: '0.85rem' }}>To buy a ticket, sign up or log in</p>
+                  <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem', marginRight: 8 }} onClick={() => { setAskLogin(false); onAuthRequest('register'); }}>Sign up</button>
+                  <button className="nav-btn" onClick={() => { setAskLogin(false); onAuthRequest('login'); }}>Log in</button>
+                </div>
+              )}
+              <button
+                className="btn-primary"
+                style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+                onClick={() => (isLoggedIn ? onBuyTickets(contest) : setAskLogin(v => !v))}
+                disabled={contest.ticketsSold >= contest.totalTickets}
+              >
+                {contest.ticketsSold >= contest.totalTickets ? 'Sold Out' : 'Buy Ticket'}
+              </button>
+            </div>
           )}
 
           {contest.status === 'upcoming' && (

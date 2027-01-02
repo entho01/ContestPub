@@ -3,8 +3,8 @@ import { API_URL } from '../config';
 import React, { useState } from 'react';
 import { X, LogIn, UserPlus } from 'lucide-react';
 
-export default function AuthModal({ onClose, onAuthSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' or 'register'
+export default function AuthModal({ onClose, onAuthSuccess, initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode); // 'login', 'register' or 'forgot'
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');

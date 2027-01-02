@@ -18,6 +18,7 @@ import { API_URL } from './config';
 export default function App() {
   const [activeTab, setActiveTab] = useState('live');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
   const [token, setToken] = useState(localStorage.getItem('token') || '');
   const [user, setUser] = useState(null);
 
@@ -107,7 +108,7 @@ export default function App() {
     setBuyLoading(true);
     setBuyError('');
     try {
-      const response = await fetch(`${API_URL}/api/buy-tickets`, {
+      const response = await fetch(`${API_URL}/api/contests/buy`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -115,8 +116,7 @@ export default function App() {
         },
         body: JSON.stringify({
           contestId: selectedContest.id,
-          quantity: parseInt(buyQty),
-          amount: selectedContest.price * parseInt(buyQty)
+          quantity: parseInt(buyQty)
         })
       });
 
@@ -126,6 +126,7 @@ export default function App() {
         fetchTickets();
         fetchTransactions();
         fetchUser();
+        fetchContests();
         setSelectedContest(null);
       } else {
         const data = await response.json();
@@ -241,7 +242,7 @@ export default function App() {
             </>
           )}
           {!token && (
-            <button className="nav-btn" onClick={() => setIsAuthOpen(true)}>
+            <button className="nav-btn" onClick={() => { setAuthMode('login'); setIsAuthOpen(true); }}>
               <LogIn size={16} /> Login
             </button>
           )}
@@ -258,7 +259,9 @@ export default function App() {
                 <ContestCard
                   key={contest.id}
                   contest={contest}
-                  onBuy={() => {
+                  isLoggedIn={!!token}
+                  onAuthRequest={mode => { setAuthMode(mode); setIsAuthOpen(true); }}
+                  onBuyTickets={() => {
                     setSelectedContest(contest);
                     setShowBuyModal(true);
                   }}
@@ -273,7 +276,9 @@ export default function App() {
             <h2>Upcoming Contests</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
               {contests.filter(c => c.status === 'upcoming').map(contest => (
-                <ContestCard key={contest.id} contest={contest} onBuy={() => {
+                <ContestCard key={contest.id} contest={contest} isLoggedIn={!!token}
+                  onAuthRequest={mode => { setAuthMode(mode); setIsAuthOpen(true); }}
+                  onBuyTickets={() => {
                   setSelectedContest(contest);
                   setShowBuyModal(true);
                 }} />
@@ -332,7 +337,8 @@ export default function App() {
             maxWidth: '400px',
             width: '90%'
           }}>
-            <h3>Buy Tickets for {selectedContest.name}</h3>
+            <h3>Buy Tickets for {selectedContest.title}</h3>
+            <p>Total: {selectedContest.entryFee * (parseInt(buyQty) || 0)} credits</p>
             <input
               type="number"
               value={buyQty}
@@ -380,7 +386,7 @@ export default function App() {
 
       {/* Auth Modal */}
       {isAuthOpen && (
-        <AuthModal
+        <AuthModal initialMode={authMode}
           onClose={() => setIsAuthOpen(false)}
           onAuthSuccess={(newToken, userData) => {
             setToken(newToken);
